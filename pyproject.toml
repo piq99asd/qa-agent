@@ -1,0 +1,20 @@
+[project]
+name = "qa-agent"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "piq99asd", email = "dinucristian201199@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "openai>=3.68.0",
+    "python-dotenv>=1.2.4",
+]
+
+[project.scripts]
+qa-agent = "qa_agent:main"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
