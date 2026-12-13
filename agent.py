@@ -40,7 +40,7 @@ tools = [
     }
 ]
 #3	Send the question and tools to the model
-messages = [{"role": "user", "content": "How are you?"}]
+messages = [{"role": "user", "content": "Hello!"}]
 
 response = client.chat.completions.create(
     model=MODEL,
@@ -50,23 +50,28 @@ response = client.chat.completions.create(
 message = response.choices[0].message
 
 #4	If the model asks for a tool, run it and send the result back
-
-if message.tool_calls:
+MAX_STEPS = 5
+step = 0 
+while message.tool_calls and step < MAX_STEPS:
+    step= step +1
     messages.append(message)
-    tool_call = message.tool_calls[0]
-    args = json.loads(tool_call.function.arguments)
-    result = get_bug(args["bug_id"])
-    messages.append({
-        "role": "tool",
-        "tool_call_id": tool_call.id,
-        "content": json.dumps(result),
-    })
+    for tool_call in message.tool_calls:
+        args=json.loads(tool_call.function.arguments)
+        print (f" [step{step}] calling {tool_call.function.name} with {args}")
+        result = get_bug(args["bug_id"])
+        messages.append({
+            "role": "tool",
+            "tool_call_id": tool_call.id,
+            "content": json.dumps(result),
+        })
     response = client.chat.completions.create(   
         model=MODEL,
         messages=messages,
         tools=tools,
-    )
-    message = response.choices[0].message    
+        )
+    message = response.choices[0].message 
+
+   
 
 # 5. Print the final answer
 print(message.content)
