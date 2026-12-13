@@ -2,9 +2,12 @@
 import sqlite3
 conn=sqlite3.connect('bugs.db')
 cursor=conn.cursor()
+cursor.execute("PRAGMA foreign_keys = ON")
 #print("Connected to database successfully.")
 # 2. Create table
+cursor.execute("DROP TABLE IF EXISTS comments")
 cursor.execute("DROP TABLE IF EXISTS bugs")
+
 cursor.execute('''CREATE TABLE IF NOT EXISTS bugs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
@@ -13,6 +16,13 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS bugs (
     severity TEXT NOT NULL,
     component TEXT,
     created_at TEXT
+)''')
+cursor.execute('''CREATE TABLE IF NOT EXISTS comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bug_id INTEGER NOT NULL REFERENCES bugs(id),
+    text TEXT NOT NULL,
+    author TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
 )''')
 #print("Table 'bugs' created successfully.")
 #print(cursor.execute("SELECT sql FROM sqlite_master WHERE name='bugs'").fetchone())
@@ -49,6 +59,7 @@ cursor.executemany(
     "INSERT INTO bugs (title,description,status,severity,component,created_at) VALUES (?,?,?,?,?,?)",
     bugs
     )
+# TEST cursor.execute("INSERT INTO comments (bug_id, text, author) VALUES (999, 'test', 'cristian')")
 print(cursor.rowcount,"rows inserted")
 # 5. save and close
 conn.commit()

@@ -68,7 +68,7 @@ uv run hello.py
 ## Roadmap
 
 - [x] **0. Setup:** repo, Python environment, test database
-- [ ] **1. Design:** use cases and architecture
+- [x] **1. Design:** use cases and architecture
 - [ ] **2. First agent:** tool calling with a plain Python function
 - [ ] **3. MCP server:** bug tools exposed through MCP, tested with MCP Inspector
 - [ ] **4. Two MCP servers:** agent uses the local server and Microsoft Learn MCP
