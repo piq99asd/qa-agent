@@ -3,6 +3,8 @@ import os
 from dotenv import load_dotenv
 from openai import OpenAI
 import json
+from datetime import date
+
 load_dotenv()
 client = OpenAI(
     base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
@@ -108,47 +110,56 @@ tools = [
     }
 ]
 #3	Send the question and tools to the model
-messages = [{"role": "user", "content": "Show me the Safety bugs and give me full details on the most severe open one."}]
+messages = [ {"role": "system",
+    "content": f"You are a QA assistant for a bug tracker. Today is {date.today()}. "
+    "Always use the tools to answer; never invent bug data.",} ]  
 
-response = client.chat.completions.create(
-    model=MODEL,
-    messages=messages,
-    tools=tools,
-)
-message = response.choices[0].message
-
-#4	If the model asks for a tool, run it and send the result back
+MAX_STEPS = 5
 available_functions = {
     "get_bug": get_bug,
     "search_bugs": search_bugs,
 }
-MAX_STEPS = 5
-step = 0 
-while message.tool_calls and step < MAX_STEPS:
-    step= step +1
-    messages.append(message)
-    for tool_call in message.tool_calls:
-        args=json.loads(tool_call.function.arguments)
-        print (f" [step{step}] calling {tool_call.function.name} with {args}")
-        name = tool_call.function.name                                 
-        if name in available_functions:                                
-            result = available_functions[name](**args)                  
-        else:                                                           
-            result = {"error": f"Unknown tool: {name}"}                 
-        messages.append({
-            "role": "tool",
-            "tool_call_id": tool_call.id,
-            "content": json.dumps(result),
-        })
-    response = client.chat.completions.create(   
-        model=MODEL,
-        messages=messages,
-        tools=tools,
-        )
-    message = response.choices[0].message 
+while True:
+    user_input = input("You: ")
+    if user_input.lower() in ("exit", "quit"):
+        break
+
+    messages.append({"role": "user", "content": user_input})
+
+    response = client.chat.completions.create(model=MODEL, messages=messages, tools=tools)
+    message = response.choices[0].message
+
+#4	If the model asks for a tool, run it and send the result back
+
+    
+    step = 0
+    while message.tool_calls and step < MAX_STEPS:
+        
+        step= step +1
+        messages.append(message)
+        for tool_call in message.tool_calls:
+            args=json.loads(tool_call.function.arguments)
+            print (f" [step{step}] calling {tool_call.function.name} with {args}")
+            name = tool_call.function.name                                 
+            if name in available_functions:                                
+                result = available_functions[name](**args)                  
+            else:                                                           
+                result = {"error": f"Unknown tool: {name}"}                 
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tool_call.id,
+                "content": json.dumps(result),
+            })
+        response = client.chat.completions.create(   
+            model=MODEL,
+            messages=messages,
+            tools=tools,
+            )
+        message = response.choices[0].message 
 
    
 
 #  5. Print the final answer
-print(message.content)
+    messages.append(message)
+    print("Agent:", message.content)
 
