@@ -1,16 +1,20 @@
 import sqlite3
 from pathlib import Path
 from mcp.server.mcpserver import MCPServer
-from typing import Literal,Annotated
+from typing import Literal,Annotated, get_args
 from pydantic import Field
 from mcp.server.mcpserver.exceptions import ToolError
+import json
+
 
 
 
 
 # Always find bugs.db next to this file, no matter where the server is started from
 DB_PATH = Path(__file__).parent / "bugs.db"
-
+Status = Literal["Open", "In Progress", "Resolved", "Closed"]
+Severity = Literal["Low", "Medium", "High", "Critical"]
+Component = Literal["UI", "Backend", "Content", "Safety", "Infotainment", "Comfort", "Exterior"]
 mcp = MCPServer("qa-assistant", description="A QA assistant that can answer questions about bugs in a bug tracker.")
 
 @mcp.tool()
@@ -27,9 +31,9 @@ def get_bug(bug_id: int) -> dict:
     return {"id": row[0], "title": row[1], "description": row[2], "status": row[3], "severity": row[4], "component":row[5], "created_at": row [6]}
 @mcp.tool()
 def search_bugs(
-    status: Literal["Open", "Closed", "In Progress", "Resolved"] | None = None,
-    severity: Literal["Low", "Medium", "High", "Critical"] | None = None,
-    component: Literal["Backend", "Safety","Exterior","Comfort","Infotainment","UI","Content"] | None = None,
+    status: Status | None = None,
+    severity: Severity | None = None,
+    component: Component | None = None,
     keyword: str | None = None,
     created_after: str | None = None,
     created_before: str | None = None,
@@ -118,5 +122,15 @@ def add_comment(
     conn.commit()                                # save! (remember the commit lesson)
     conn.close()
     return {"comment_id": comment_id, "bug_id": bug_id}
+ALLOWED_VALUES = {
+    "status": list(get_args(Status)),
+    "severity": list(get_args(Severity)),
+    "component": list(get_args(Component)),
+}
+
+@mcp.resource("bugs://allowed-values")
+def allowed_values() -> str:
+    """The allowed status, severity and component values in the bug tracker."""
+    return json.dumps(ALLOWED_VALUES)
 if __name__ == "__main__":
     mcp.run(transport="stdio")
