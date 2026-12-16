@@ -1,7 +1,11 @@
 import sqlite3
 from pathlib import Path
 from mcp.server.mcpserver import MCPServer
-from typing import Literal
+from typing import Literal,Annotated
+from pydantic import Field
+from mcp.server.mcpserver.exceptions import ToolError
+
+
 
 
 # Always find bugs.db next to this file, no matter where the server is started from
@@ -18,7 +22,8 @@ def get_bug(bug_id: int) -> dict:
     row= cursor.fetchone()
     conn.close()
     if row is None:
-        return {"error": f"BUG {bug_id} not found"}
+        raise ToolError(f"BUG {bug_id} not found")
+    
     return {"id": row[0], "title": row[1], "description": row[2], "status": row[3], "severity": row[4], "component":row[5], "created_at": row [6]}
 @mcp.tool()
 def search_bugs(
@@ -78,5 +83,40 @@ def search_bugs(
 
     # f) Return the total plus the limited list
     return {"total": len(bugs), "returned": len(bugs[:limit]), "bugs": bugs[:limit]}
+@mcp.tool()
+def add_comment(
+    bug_id: int,
+    comment: Annotated[str, Field(min_length=1, max_length=1000, description="The comment text")],
+) -> dict:
+    """Enables the user to add a comment on the bug specified. WARNING: ID of the bug that the user wants to leave a comment on must be existent and the ticket must not be Closed. No Closed bugs can be updated. Only call this when the user explicitly asked for a comment; first show the bug ID and the exact comment text to the user and get a "yes" as an answer"""     # your Step 1 description: it CHANGES data, only when the user explicitly asks, confirm first, not for Closed bugs
+
+    if not comment.strip():                      # only spaces? min_length doesn't catch "   "
+        raise ToolError("Comment can't be empty.")
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("PRAGMA foreign_keys = ON")
+
+    # Rule 1: the bug must exist
+    cursor.execute("SELECT status FROM bugs WHERE id = ?", (bug_id,))
+    row = cursor.fetchone()
+    if row is None:
+        conn.close()
+        raise ToolError(f"Bug {bug_id} not found.")
+
+    # Rule 2: no comments on Closed bugs
+    if row[0] == "Closed":
+        conn.close()
+        raise ToolError(f"Bug {bug_id} is Closed; comments are not allowed.")
+
+    # Write it. The author is fixed for now; in Step 5 it will come from the user's login.
+    cursor.execute(
+        "INSERT INTO comments (bug_id, text, author) VALUES (?, ?, ?)",
+        (bug_id, comment.strip(), "qa-agent"),
+    )
+    comment_id = cursor.lastrowid               # the id SQLite just gave the new comment
+    conn.commit()                                # save! (remember the commit lesson)
+    conn.close()
+    return {"comment_id": comment_id, "bug_id": bug_id}
 if __name__ == "__main__":
     mcp.run(transport="stdio")
