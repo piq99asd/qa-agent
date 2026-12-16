@@ -18,7 +18,7 @@ Component = Literal["UI", "Backend", "Content", "Safety", "Infotainment", "Comfo
 mcp = MCPServer("qa-assistant", description="A QA assistant that can answer questions about bugs in a bug tracker.")
 
 @mcp.tool()
-def get_bug(bug_id: int) -> dict:
+def get_bug(bug_id: Annotated[int, Field(description="The bug's numeric ID, e.g. 12")]) -> dict:
     """    Get all details of ONE bug by its numeric ID. Use when the user mentions a specific bug number."""      # your Step 1 description: what it does and when to use it
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
