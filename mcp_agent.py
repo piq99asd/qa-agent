@@ -15,6 +15,8 @@ llm = OpenAI(                                    # the Gemini client (renamed fr
 MODEL = "models/gemini-3.1-flash-lite"
 MAX_STEPS = 5
 server = StdioServerParameters(command="uv", args=["run", "server.py"])
+LEARN_URL = "https://learn.microsoft.com/api/mcp"
+
 
 
 def to_openai_tool(tool):
@@ -39,11 +41,17 @@ def result_to_text(call):
 
 
 async def main():
-    async with Client(server) as mcp:
-        result = await mcp.list_tools()
-        tools = [to_openai_tool(t) for t in result.tools]       # ← replaces the hand-written list
+    async with Client(server) as bugs, Client(LEARN_URL) as learn:
+        tools = []
+        tool_owner = {}                          # tool name → the client that owns it
 
-        messages = [{"role": "system", "content": f"You are a QA assistant for a bug tracker. Today is {date.today()}. Always use the tools to answer; never invent bug data."}]
+        for owner in (bugs, learn):              # ask EACH server for its tools
+            result = await owner.list_tools()
+            for t in result.tools:
+                tools.append(to_openai_tool(t))
+                tool_owner[t.name] = owner       # remember who owns this tool
+
+        messages = [{"role": "system", "content": f"You are a QA assistant for a bug tracker. Today is {date.today()}. Always use the tools to answer; never invent bug data. For questions about Microsoft or Azure technology, use the Microsoft docs tools and mention the source.When the user mentions a bug number, look it up with get_bug before answering."}]
         while True:
             user_input = await anyio.to_thread.run_sync(input, "You: ")
             if user_input.lower() in ("exit", "quit"):
@@ -61,9 +69,13 @@ async def main():
                 for tool_call in message.tool_calls:
                     args=json.loads(tool_call.function.arguments)
                     print (f" [step{step}] calling {tool_call.function.name} with {args}")
-                    call = await mcp.call_tool(tool_call.function.name, args)    
-                    print("[tool done]") 
-                    content = result_to_text(call)                                           
+                    name = tool_call.function.name
+                    owner = tool_owner.get(name)           # .get() returns None if the name isn't there
+                    if owner is None:
+                        content = f"ERROR: Unknown tool: {name}"     # guardrail, like in Step 2
+                    else:
+                        call = await owner.call_tool(name, args)
+                        content = result_to_text(call)                                          
                     messages.append({
                         "role": "tool",
                         "tool_call_id": tool_call.id,
